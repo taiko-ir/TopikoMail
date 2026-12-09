@@ -56,7 +56,7 @@ def scan(ip, local, zen, probe_inbound, manual_clear=False):
     return rows
 
 def main():
-    p = argparse.ArgumentParser(description='TopikoMail - IP and domain verification')
+    p = argparse.ArgumentParser(description='TopikoMail - IP and domain verification', epilog='Launcher aliases: version, help. Run ./topikomail.sh install-cli to install the global command and Bash completion.')
     p.add_argument('--version',action='version',version=__version__)
     p.add_argument('command',nargs='?',choices=['check','status','domain','domain-status','updates','update','rollback'],default='check')
     p.add_argument('ips',nargs='*',help='Candidate IPv4 addresses or registered base domain')
@@ -136,25 +136,53 @@ def main():
         ui.info('External TCP test uses check-host.net; a temporary port 25 listener will be opened, without changing firewall rules.')
         a.inbound = input('  Allow external inbound test? [y/N]: ').strip().lower() in ('y','yes')
     results = {}
+    interactive = sys.stdin.isatty()
     for i,ip in enumerate(candidates,1):
-        ui.heading(f'IP {i}/{len(candidates)}  |  {ip}')
-        rows = scan(ip,local,a.spamhaus,a.inbound,a.spamhaus_manual_clear==ip)
-        results[ip] = rows
-        for row in rows:
-            ui.result(*row)
-        st, detail = verdict(rows)
-        ui.result('Overall',st,detail)
-        if not a.spamhaus and not a.spamhaus_manual_clear:
-            ui.guide('Check Spamhaus manually: https://check.spamhaus.org/query/ip/'+ip, './topikomail.sh check '+ip+' --spamhaus-manual-clear '+ip+' --inbound')
-            ui.info('Use this command only after verifying the IP is not listed.')
-        if ip not in local:
-            ui.guide('Port checks must run on the server that owns this IP.')
-        elif any(n=='Inbound TCP 25' and s!='PASS' for n,s,d in rows):
-            ui.guide('Run with root privileges and check provider/firewall access.', 'sudo ./topikomail.sh check '+ip+' --inbound')
-        if any(n in ('PTR','Forward-confirmed PTR') and s in ('WARN','UNKNOWN') for n,s,d in rows):
-            ui.guide('PTR is not required for candidate selection. Set and verify reverse DNS in the VPS provider panel after choosing the mail hostname.')
-        elif any(n=='PTR' and s=='PASS' for n,s,d in rows):
-            ui.info('PTR exists. Verify it matches the final mail hostname during DNS setup.')
+        manual = 'clear' if a.spamhaus_manual_clear == ip else None
+        if not a.spamhaus and manual is None and interactive:
+            manual = ui.manual_spamhaus('ip', ip)
+        while True:
+            ui.heading(f'IP {i}/{len(candidates)}  |  {ip}')
+            rows = scan(ip,local,a.spamhaus,a.inbound,manual == 'clear')
+            if not a.spamhaus and manual == 'listed':
+                rows = [(n,'FAIL','Manually reported listed') if n == 'Spamhaus ZEN' else (n,s,d) for n,s,d in rows]
+            results[ip] = rows
+            for row in rows:
+                ui.result(*row)
+            st, detail = verdict(rows)
+            ui.result('Overall',st,detail)
+            if not a.spamhaus and manual is None:
+                ui.guide('Spamhaus review is incomplete: https://check.spamhaus.org/query/ip/'+ip)
+                if not interactive:
+                    ui.info('Use --spamhaus-manual-clear only after verifying the IP is not listed.')
+            if any(s == 'FAIL' for n,s,d in rows):
+                ui.guide('A listed IP cannot be selected. Review the listing with its provider or use another IP.')
+            if ip not in local:
+                ui.guide('Port checks must run on the server that owns this IP.')
+            else:
+                if any(n=='Outbound TCP 25' and s!='PASS' for n,s,d in rows):
+                    ui.guide('Check outbound TCP 25 with your VPS provider and firewall. No firewall changes are made by this program.')
+                if any(n=='Inbound TCP 25' and s!='PASS' for n,s,d in rows):
+                    ui.guide('Check provider/firewall access and run with root privileges for inbound TCP 25.', 'sudo ./topikomail.sh check '+ip+' --inbound')
+            if any(n in ('PTR','Forward-confirmed PTR') and s in ('WARN','UNKNOWN') for n,s,d in rows):
+                ui.guide('PTR is not required for candidate selection. Set and verify reverse DNS in the VPS provider panel after choosing the mail hostname.')
+            elif any(n=='PTR' and s=='PASS' for n,s,d in rows):
+                ui.info('PTR exists. Verify it matches the final mail hostname during DNS setup.')
+            if not interactive or st == 'PASS':
+                break
+            action = ui.review_action(allow_manual=not a.spamhaus)
+            if action == '0':
+                ui.info('Cancelled; previous state unchanged.')
+                return 130
+            if action == '2':
+                ui.info('Unresolved findings deferred; this is not approval for installation.')
+                break
+            if not a.spamhaus and action == '3':
+                manual = ui.manual_spamhaus('ip', ip)
+            if not a.inbound and ip in local:
+                ui.info('External TCP test uses check-host.net and a temporary port 25 listener.')
+                a.inbound = input('  Allow external inbound test? [y/N]: ').strip().lower() in ('y','yes')
+            local = checks.local_ips()
     ui.heading('RESULTS / SELECT IP')
     for i,(ip,rows) in enumerate(results.items(),1):
         ui.result(f'{i}. {ip}',*verdict(rows))

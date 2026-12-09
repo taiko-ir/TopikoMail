@@ -216,27 +216,51 @@ def run(args, save_state, verdict, version):
     ui.info('Selected IPv4: ' + ip + ' | Historical IP status: ' + ip_status)
     ui.info('DNS and RDAP queries disclose the domain to external providers. No DNS records are changed.')
     manual = args.domain_manual
-    if not args.spamhaus and manual is None and sys.stdin.isatty():
-        ui.guide('Review the domain manually: https://check.spamhaus.org/query/domain/' + domain)
-        answer = input('  Domain result [c = clear, l = listed, Enter = skip]: ').strip().lower()
-        manual = {'c': 'clear', 'l': 'listed'}.get(answer)
+    interactive = sys.stdin.isatty()
+    if not args.spamhaus and manual is None and interactive:
+        manual = ui.manual_spamhaus('domain', domain)
     if args.spamhaus:
         ui.info('Authorized DBL opt-in: https://www.spamhaus.org/blocklists/dnsbl-fair-use-policy/')
-    ui.info('Checking domain registration and DNS records ...')
-    rows = scan(domain, ip, manual, args.spamhaus)
-    ui.heading('DOMAIN RESULTS | ' + domain)
-    for row in rows:
-        ui.result(*row)
-    status, detail = verdict(rows)
-    ui.result('Overall', status, detail)
-    if not args.spamhaus and manual is None:
-        ui.guide('Review Spamhaus manually and repeat the domain check.', './topikomail.sh domain ' + domain + ' --domain-manual clear')
-        ui.info('Use clear only after verifying the domain is not listed.')
-    if any(n == 'Mail A record' and s != 'PASS' for n,s,d in rows):
-        ui.guide('In your DNS panel, create or correct the following record only after reviewing existing mail services:',
-                 details=('Type: A | Name: mail | Content: ' + ip, 'Cloudflare proxy: DNS only'))
-        ui.info('Keep the website root A record unchanged. Re-run the domain check after DNS propagation.')
-    ui.info('PTR, MX activation, SPF, DKIM, DMARC and final mail readiness are handled later.')
+    while True:
+        ui.info('Checking domain registration and DNS records ...')
+        rows = scan(domain, ip, manual, args.spamhaus)
+        ui.heading('DOMAIN RESULTS | ' + domain)
+        for row in rows:
+            ui.result(*row)
+        status, detail = verdict(rows)
+        ui.result('Overall', status, detail)
+        pending = [(n,s,d) for n,s,d in rows if s in ('WARN','UNKNOWN','FAIL')]
+        if not args.spamhaus and manual is None:
+            ui.guide('Spamhaus review is incomplete. You may review it now or defer it.')
+        elif any(n == 'Spamhaus DBL' and s == 'FAIL' for n,s,d in pending):
+            ui.guide('A listed domain cannot be selected. Review the listing with Spamhaus; correct a mistaken manual answer only after checking the actual result.')
+        if any(n == 'Mail A record' for n,s,d in pending):
+            ui.guide('In your DNS panel, create or correct the following record only after reviewing existing mail services:',
+                     details=('Type: A | Name: mail | Content: ' + ip, 'Cloudflare proxy: DNS only'))
+            ui.info('Keep the website root A record unchanged. Wait for DNS propagation before rechecking.')
+        if any(n in ('Nameservers','DNS SOA') for n,s,d in pending):
+            ui.guide('Verify the registrar nameservers and DNS zone delegation. Recheck after propagation.')
+        if any(n in ('Domain registration','Registry status','Registry expiry') for n,s,d in pending):
+            ui.guide('Verify the domain registration, registry status and renewal with the registrar; RDAP may also be unavailable.')
+        if any(n in ('Mail AAAA record','Mail CNAME record') for n,s,d in pending):
+            ui.guide('Review existing mail AAAA or CNAME records. Do not remove active records without a migration plan.')
+        if any(n in ('MX records','SPF record','DMARC record') for n,s,d in pending):
+            ui.guide('Review existing mail routing and policies. Defer migration changes until mail setup; do not overwrite working records.')
+        if any(s == 'UNKNOWN' for n,s,d in pending):
+            ui.info('An unavailable service or unresolved DNS answer is not a successful check.')
+        ui.info('PTR, MX activation, SPF, DKIM, DMARC and final mail readiness are handled later.')
+        if not interactive or not pending:
+            break
+        action = ui.review_action(allow_manual=not args.spamhaus)
+        if action == '0':
+            ui.info('Cancelled; previous state unchanged.')
+            return 130
+        if action == '2':
+            ui.info('Unresolved findings deferred; this is not approval for installation.')
+            break
+        if not args.spamhaus and action == '3':
+            manual = ui.manual_spamhaus('domain', domain)
+        # Recheck in this session; keep an already confirmed manual result.
     if status == 'FAIL':
         ui.info('Listed domain cannot be selected; previous state unchanged.')
         return 1

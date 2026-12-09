@@ -26,8 +26,49 @@ def guide(text, command=None, details=()):
     for detail in details:
         print('  │ ' + paint(clean(detail), 'CMD'))
     if command:
+        if os.environ.get('TOPIKOMAIL_CLI') == 'topiko-mail':
+            command = command.replace('./topikomail.sh', 'topiko-mail')
         print('  │ ' + paint('$ ' + clean(command), 'CMD'))
     print(paint('  └' + '─' * 48, 'WARN'))
 
 def info(text):
+    if os.environ.get('TOPIKOMAIL_CLI') == 'topiko-mail':
+        text = text.replace('./topikomail.sh', 'topiko-mail')
     print(paint('  › ', 'INFO') + clean(text))
+
+
+def choose(prompt, options, default=None):
+    """Display explicit choices and reject mistyped answers."""
+    for key, label in options.items():
+        print('  ' + paint('[' + key + ']', 'CMD') + ' ' + label)
+    while True:
+        value = input('  ' + prompt + (f' [Enter = {default}]' if default else '') + ': ').strip().lower()
+        if not value and default is not None:
+            return default
+        if value in options:
+            return value
+        info('Invalid selection. Choose one of the displayed options.')
+
+
+def manual_spamhaus(kind, value):
+    guide('Open the link and check the actual Spamhaus result before answering:',
+          details=('https://check.spamhaus.org/query/' + kind + '/' + value,))
+    answer = choose('Select the result shown on Spamhaus', {
+        '1': 'NOT LISTED / No issues found (clear)',
+        '2': 'LISTED / Spamhaus reports a listing (blocked)',
+        '3': 'Check later / I am not sure',
+        '0': 'Cancel this check',
+    }, default='3')
+    if answer == '0':
+        raise KeyboardInterrupt
+    return {'1': 'clear', '2': 'listed', '3': None}[answer]
+
+
+def review_action(allow_manual=False):
+    options = {'1': 'I completed the action(s) - recheck now',
+               '2': 'Check later - continue with unresolved findings',
+               '0': 'Cancel without saving'}
+    if allow_manual:
+        options = {'1': options['1'], '2': options['2'],
+                   '3': 'Open Spamhaus review again / correct my answer', '0': options['0']}
+    return choose('Next action', options, default='1')

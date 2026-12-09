@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.1 - Interactive checks and global CLI
+- Clarify manual Spamhaus IP/domain review with explicit numbered choices and input validation.
+- Add in-session retry, defer, manual-answer correction and cancel without saving for unresolved checks.
+- Add opt-in global `topiko-mail` launcher and dynamic Bash completion, with compatibility for earlier release rollback.
+- Preserve saved candidates, update behavior, existing flags and bilingual documentation.
+
 ## 0.2.0 - Domain verification
 - Add read-only domain registration and DNS checks tied to a saved IPv4 candidate.
 - Add manual Spamhaus domain review and authorized DBL opt-in with control queries.

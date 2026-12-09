@@ -2,6 +2,16 @@
 set -euo pipefail
 cd -- "$(dirname -- "${BASH_SOURCE[0]}")"
 
+if [[ ${1:-} == install-cli ]]; then
+  shift
+  if (( $# )); then printf "Usage: ./topikomail.sh install-cli\n" >&2; exit 2; fi
+  exec bash cli/install.sh
+fi
+case ${1:-} in
+  version) shift; set -- --version "$@" ;;
+  help) shift; set -- --help "$@" ;;
+esac
+
 color() {
   if [[ -t 1 && ! -v NO_COLOR && ${TERM:-dumb} != dumb ]]; then
     printf '\033[%sm%s\033[0m' "$1" "$2"

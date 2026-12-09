@@ -1,6 +1,6 @@
 # TopikoMail
 
-**v0.2.0 — Step 2: Domain verification (development preview)**
+**v0.2.1 — Interactive verification and global CLI (development preview)**
 
 A Linux CLI for evaluating candidate mail-server IPs and domains before deployment. No mail server or DNS changes are made. Ubuntu 24.04 / Debian, Python 3.8+, dig, iproute2. No mandatory API key.
 
@@ -18,7 +18,7 @@ Replace example addresses with your own authorized public IPv4 addresses. Use `-
 ## Checks and limitations
 
 - Public IPv4 validation; automatic detection via ipify; local IPs via iproute2. IPv6 and NAT port verification not supported in this preview.
-- DNSBL: PSBL and SpamCop via configured DNS resolver. Positive and negative control queries are required before trusting a negative result. Spamhaus ZEN is optional (`--spamhaus`) only if usage complies with its [fair-use policy](https://www.spamhaus.org/blocklists/dnsbl-fair-use-policy/); otherwise use its [manual checker](https://check.spamhaus.org/). Default outcome is incomplete until this source is checked. After verifying the IP manually, run `./topikomail.sh check YOUR_IP --spamhaus-manual-clear YOUR_IP` (add `--inbound` with appropriate privileges if needed). Manual confirmation is explicitly labeled as user-reported, not independently verified.
+- DNSBL: PSBL and SpamCop via configured DNS resolver. Positive and negative control queries are required before trusting a negative result. Spamhaus ZEN is optional (`--spamhaus`) only if usage complies with its [fair-use policy](https://www.spamhaus.org/blocklists/dnsbl-fair-use-policy/); otherwise use its [manual checker](https://check.spamhaus.org/). Default outcome is incomplete until this source is checked. Interactive checks offer the same numbered manual review as domain checks; no command restart is required. For noninteractive use, after verifying the IP manually, run `./topikomail.sh check YOUR_IP --spamhaus-manual-clear YOUR_IP` (add `--inbound` with appropriate privileges if needed). Manual confirmation is explicitly labeled as user-reported, not independently verified.
 - PTR and forward-confirmed reverse DNS are non-blocking for candidate selection; a missing or mismatched PTR remains a warning, and final direct SMTP delivery must require a matching mail hostname (future stage). RDAP registration via rdap.org (not an exact ASN lookup).
 - Outbound TCP 25 to known MX hosts using the specified local source IPv4. A failed connection is inconclusive, not proof of provider blocking. No email is sent.
 - Optional inbound TCP 25 via [Check-Host](https://check-host.net/about/api), with consent (`--inbound` or prompt) and a temporary listener bound only to a locally assigned IPv4. Requires root or bind privilege, port available, and firewall allowing access. No firewall changes, no SMTP commands, no mail relay. Results may be public at the provider. Failure/timeout is UNKNOWN. Listener closes when the test ends.
@@ -38,7 +38,7 @@ First save a public IPv4 candidate with PASS or WARN in Step 1. UNKNOWN IP candi
 
 Enter your registered base domain (e.g. `company.com`), not a URL or mail subdomain. The planned mail hostname is `mail.company.com`. The domain command checks registration via RDAP, registration/expiry dates when returned, NS, SOA, root A, mail A/AAAA/CNAME, MX, SPF and DMARC. Cloudflare identification is inferred from nameserver names only. The root website A record does not need to match the mail IP. Existing MX and policies are reported for migration review; SPF/DMARC syntax and delegation are not comprehensively validated. DKIM is deferred until a selector and key are generated. RDAP dates are registry dates, not a guarantee of registrar renewal deadlines; unsupported TLDs, missing responses or DNS failures are UNKNOWN where applicable. DNS checks use the configured recursive resolver, not every authoritative server.
 
-By default, the interactive command displays a link to the manual Spamhaus domain checker. Enter `c` only after confirming clear, `l` if listed, or Enter to skip. The manual report is not independently verified. Authorized users may opt into DBL DNS queries using `--spamhaus`, subject to [Spamhaus terms](https://www.spamhaus.org/blocklists/dnsbl-fair-use-policy/). Positive and negative controls are used; access errors remain UNKNOWN. No API key or Cloudflare token is mandatory. The program does not scrape the Spamhaus website or claim to check all domain blocklists.
+By default, the interactive command displays a link to the manual Spamhaus domain checker. Select `1` only after confirming NOT LISTED / No issues found, `2` if LISTED, `3` (or Enter) to defer, or `0` to cancel. The manual report is not independently verified. Authorized users may opt into DBL DNS queries using `--spamhaus`, subject to [Spamhaus terms](https://www.spamhaus.org/blocklists/dnsbl-fair-use-policy/). Positive and negative controls are used; access errors remain UNKNOWN. No API key or Cloudflare token is mandatory. The program does not scrape the Spamhaus website or claim to check all domain blocklists.
 
 ```bash
 ./topikomail.sh domain company.com
@@ -47,6 +47,24 @@ By default, the interactive command displays a link to the manual Spamhaus domai
 ```
 
 The second command is for users who already manually verified that domain. Missing mail A is a warning; create `A | mail | SELECTED_IP` in the DNS panel (Cloudflare DNS only) if safe to do so, then recheck. Do not change the root A record or existing MX records automatically. Missing MX, SPF and DMARC are expected before setup. A listed domain cannot be saved. Other results may be saved as candidates only, in `domain.json` beside `ip.json` (custom IP paths use a separate suffix). `status` displays both saved results; changing the IP requires rechecking the domain association. All saved checks are historical. The program does not prove domain ownership or guarantee email delivery. No mail services, firewall or DNS records are changed in this release.
+
+## Global command and Bash completion (v0.2.1)
+
+Install once from a trusted root-owned release checkout on the server:
+
+```bash
+cd /opt/topikomail
+./topikomail.sh install-cli
+source /etc/bash_completion.d/topiko-mail
+topiko-mail version
+topiko-mail status
+```
+
+Confirm the setup prompt. It installs a managed launcher in `/usr/local/bin` and a Bash completion loader in `/etc/bash_completion.d`; unmanaged files are not overwritten. Use `sudo` if needed. The checkout must be root-owned and not group/world writable. The command works from any directory; it continues pointing at the same checkout after updates or rollback. The original launcher remains supported. `topiko-mail version` and `topiko-mail help` are aliases for `--version` and `--help`. Bash completion supports command names and relevant flags: type `topiko-mail ` then Tab twice to list commands, or `topiko-mail dom` then Tab to expand the common prefix (both `domain` and `domain-status` match). If `bash-completion` is missing, the installer offers to install it through APT with separate confirmation for automatic loading in future Bash sessions. The `source` command enables completion immediately in the current Bash session. Completion reads the current release's definitions and falls back to basic commands when rolling back before v0.2.1. No shell profile is modified.
+
+## Interactive remediation
+
+For unresolved IP or domain findings, review the colored action instructions, fix the problem externally, then choose `1` (or Enter) to recheck in the same session, `2` to defer, `3` to revisit the manual Spamhaus answer (when applicable), or `0` to cancel without saving. The current candidate is rescanned; a previously reported manual result is retained unless you choose to review it again. A deferred failure is never converted into PASS; listed candidates cannot be saved. Warnings and unknowns may be saved only as incomplete candidates. Existing MX/policies and missing future-stage records are not automatically changed; do not activate mail routing before the receiver is ready. Noninteractive flags and exit codes remain compatible.
 
 ## Development
 
