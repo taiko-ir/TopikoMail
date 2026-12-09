@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
-from . import __version__, checks, ui
+from . import __version__, checks, ui, updater
 
 STATE = Path(os.environ.get('XDG_STATE_HOME', Path.home()/'.local/state'))/'topikomail'/'ip.json'
 
@@ -58,7 +58,7 @@ def scan(ip, local, zen, probe_inbound, manual_clear=False):
 def main():
     p = argparse.ArgumentParser(description='TopikoMail - Step 1: IPv4 verification')
     p.add_argument('--version',action='version',version=__version__)
-    p.add_argument('command',nargs='?',choices=['check','status'],default='check')
+    p.add_argument('command',nargs='?',choices=['check','status','updates','update','rollback'],default='check')
     p.add_argument('ips',nargs='*',help='Candidate public IPv4 addresses')
     p.add_argument('--file',type=Path,help='One IPv4 per line (max 10 total)')
     p.add_argument('--spamhaus',action='store_true',help='Opt in only if permitted under Spamhaus fair-use policy')
@@ -68,6 +68,11 @@ def main():
     p.add_argument('--state',type=Path,default=STATE,help='State file path')
     a = p.parse_intermixed_args()
     ui.heading(f'TOPIKOMAIL  v{__version__}  |  STEP 01 / IP VERIFICATION')
+    if a.command in ('updates','update','rollback'):
+        return updater.command(a.command)
+    if sys.stdin.isatty() and sys.stdout.isatty():
+        if updater.startup():
+            return 0
     if a.command == 'status':
         try:
             data = json.loads(a.state.read_text())

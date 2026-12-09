@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.1.2 - GitHub updates and rollback
+- Check version tags on interactive startup, with explicit update confirmation.
+- Download and verify the selected tag, preserve local state, and support one-step rollback.
+- Keep English-only source and terminal UI, with separate Persian documentation.
+- Offer Git installation for update commands if missing.
+
 ## 0.1.1 - Dependency setup and PTR guidance
 - Detect and offer to install missing APT dependencies with explicit interactive consent.
 - Keep PTR/forward DNS warnings non-blocking for candidate selection; clarify final hostname verification.

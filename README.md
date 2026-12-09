@@ -1,6 +1,6 @@
 # TopikoMail
 
-**v0.1.1 — Step 1: IPv4 verification (development preview)**
+**v0.1.2 — Step 1: IPv4 verification (development preview)**
 
 A Linux CLI for evaluating candidate mail-server IPs before deployment. No mail server or DNS changes are made. Ubuntu 24.04 / Debian, Python 3.8+, dig, iproute2. No mandatory API key.
 
@@ -34,3 +34,19 @@ bash -n topikomail.sh
 ```
 
 [Persian guide](README.fa.md)
+
+## Updates and rollback (v0.1.2)
+
+The interactive `check` and `status` commands check the configured GitHub `origin` for newer `vMAJOR.MINOR.PATCH` tags. If a newer tag is found, eligible clean release checkouts prompt for confirmation before downloading it. No API key is required. Private repositories require existing working Git authentication. The check reads tag metadata only; it does not download project code. Published version tags (including development releases) are considered, not GitHub Release status. Use tags only for tested versions you intend to distribute.
+
+```bash
+./topikomail.sh updates
+./topikomail.sh update
+./topikomail.sh rollback
+```
+
+The updater needs a Git checkout (not a standalone ZIP), Git, and a clean working tree at the current version tag. Git is offered through APT if missing when an update command is requested. After explicit confirmation, it fetches the exact tag from your trusted origin, verifies the advertised object and version, requires descendant history, and switches to a detached release checkout. Restart the CLI after updating. It does not advance a development branch. Keep a separate development checkout; review releases before tagging and protect your GitHub account and tags. Tags are not cryptographically signature-verified by this updater.
+
+Rollback restores the previous installed commit locally after confirmation; it requires a clean release checkout and is one-step only. The saved IP state outside the repository is retained. It does not roll back OS packages or future mail data/configuration; a future installer will require separate backup/migration logic. If the restored release predates the updater, use Git directly to select another tag. A failed remote check is UNKNOWN, not proof that you are up to date. No GitHub network check is run for noninteractive scans, --help, or --version.
+
+To install the first updater version from a clone after publishing its tag: `git fetch --tags origin && git checkout --detach v0.1.2`. A private repository must already be accessible to Git; avoid storing broad GitHub credentials on production servers.

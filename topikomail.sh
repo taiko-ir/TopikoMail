@@ -12,14 +12,19 @@ color() {
 
 # Status/help/version need Python only; actual checks need network tools.
 need_network=1
+need_git=0
 for arg in "$@"; do
   case "$arg" in
+    updates|update|rollback) need_network=0; need_git=1; break ;;
     status|--help|-h|--version) need_network=0; break ;;
     check) break ;;
   esac
 done
 missing=()
 command -v python3 >/dev/null 2>&1 || missing+=(python3)
+if (( need_git )); then
+  command -v git >/dev/null 2>&1 || missing+=(git)
+fi
 if (( need_network )); then
   command -v dig >/dev/null 2>&1 || missing+=(dnsutils)
   command -v ip >/dev/null 2>&1 || missing+=(iproute2)
@@ -61,6 +66,9 @@ if (( ${#missing[@]} )); then
   command -v python3 >/dev/null 2>&1 || { printf 'Python 3 is still missing.\n' >&2; exit 2; }
   if (( need_network )); then
     command -v dig >/dev/null 2>&1 && command -v ip >/dev/null 2>&1 || { printf 'Network tools are still missing.\n' >&2; exit 2; }
+  fi
+  if (( need_git )); then
+    command -v git >/dev/null 2>&1 || { printf 'Git is still missing.\n' >&2; exit 2; }
   fi
   printf '  %s\n' "$(color '32' '[ PASS ] Dependencies ready. Continuing ...')"
 fi
