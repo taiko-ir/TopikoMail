@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.0 - Domain verification
+- Add read-only domain registration and DNS checks tied to a saved IPv4 candidate.
+- Add manual Spamhaus domain review and authorized DBL opt-in with control queries.
+- Show mail A record guidance, existing DNS policies and migration warnings.
+- Save domain state separately; preserve existing IP state, update and rollback behavior.
+- Add domain tests and bilingual documentation.
+
 ## 0.1.2 - GitHub updates and rollback
 - Check version tags on interactive startup, with explicit update confirmation.
 - Download and verify the selected tag, preserve local state, and support one-step rollback.

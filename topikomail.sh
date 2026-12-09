@@ -16,8 +16,8 @@ need_git=0
 for arg in "$@"; do
   case "$arg" in
     updates|update|rollback) need_network=0; need_git=1; break ;;
-    status|--help|-h|--version) need_network=0; break ;;
-    check) break ;;
+    status|domain-status|--help|-h|--version) need_network=0; break ;;
+    check|domain) break ;;
   esac
 done
 missing=()

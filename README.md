@@ -1,8 +1,8 @@
 # TopikoMail
 
-**v0.1.2 — Step 1: IPv4 verification (development preview)**
+**v0.2.0 — Step 2: Domain verification (development preview)**
 
-A Linux CLI for evaluating candidate mail-server IPs before deployment. No mail server or DNS changes are made. Ubuntu 24.04 / Debian, Python 3.8+, dig, iproute2. No mandatory API key.
+A Linux CLI for evaluating candidate mail-server IPs and domains before deployment. No mail server or DNS changes are made. Ubuntu 24.04 / Debian, Python 3.8+, dig, iproute2. No mandatory API key.
 
 ```bash
 ./topikomail.sh check
@@ -24,7 +24,29 @@ Replace example addresses with your own authorized public IPv4 addresses. Use `-
 - Optional inbound TCP 25 via [Check-Host](https://check-host.net/about/api), with consent (`--inbound` or prompt) and a temporary listener bound only to a locally assigned IPv4. Requires root or bind privilege, port available, and firewall allowing access. No firewall changes, no SMTP commands, no mail relay. Results may be public at the provider. Failure/timeout is UNKNOWN. Listener closes when the test ends.
 - Candidate IPs are sent to DNSBL/RDAP providers; automatic public IP discovery sends a request to ipify. Third-party outages and terms may change.
 - A PASS is not a guarantee of inbox placement. Saved results are historical; recheck before deployment. Listed IPs cannot be saved. Unknown/warning IPs may be saved only as candidates, not approved for deployment.
-- No installation, Cloudflare integration, domain checker, or mail TLS yet. Unit tests are mocked; live services must be validated on the actual VPS before release.
+- No mail installation, DNS writes, Cloudflare API integration, or mail TLS yet. Unit tests are mocked; live services must be validated on the actual VPS before release.
+
+## Step 2 — Domain verification
+
+First save a public IPv4 candidate with PASS or WARN in Step 1. UNKNOWN IP candidates must be rechecked before proceeding. Use the same execution account and state path for both stages.
+
+```bash
+./topikomail.sh domain
+./topikomail.sh domain-status
+./topikomail.sh status
+```
+
+Enter your registered base domain (e.g. `company.com`), not a URL or mail subdomain. The planned mail hostname is `mail.company.com`. The domain command checks registration via RDAP, registration/expiry dates when returned, NS, SOA, root A, mail A/AAAA/CNAME, MX, SPF and DMARC. Cloudflare identification is inferred from nameserver names only. The root website A record does not need to match the mail IP. Existing MX and policies are reported for migration review; SPF/DMARC syntax and delegation are not comprehensively validated. DKIM is deferred until a selector and key are generated. RDAP dates are registry dates, not a guarantee of registrar renewal deadlines; unsupported TLDs, missing responses or DNS failures are UNKNOWN where applicable. DNS checks use the configured recursive resolver, not every authoritative server.
+
+By default, the interactive command displays a link to the manual Spamhaus domain checker. Enter `c` only after confirming clear, `l` if listed, or Enter to skip. The manual report is not independently verified. Authorized users may opt into DBL DNS queries using `--spamhaus`, subject to [Spamhaus terms](https://www.spamhaus.org/blocklists/dnsbl-fair-use-policy/). Positive and negative controls are used; access errors remain UNKNOWN. No API key or Cloudflare token is mandatory. The program does not scrape the Spamhaus website or claim to check all domain blocklists.
+
+```bash
+./topikomail.sh domain company.com
+./topikomail.sh domain company.com --domain-manual clear --save-domain
+./topikomail.sh domain company.com --spamhaus
+```
+
+The second command is for users who already manually verified that domain. Missing mail A is a warning; create `A | mail | SELECTED_IP` in the DNS panel (Cloudflare DNS only) if safe to do so, then recheck. Do not change the root A record or existing MX records automatically. Missing MX, SPF and DMARC are expected before setup. A listed domain cannot be saved. Other results may be saved as candidates only, in `domain.json` beside `ip.json` (custom IP paths use a separate suffix). `status` displays both saved results; changing the IP requires rechecking the domain association. All saved checks are historical. The program does not prove domain ownership or guarantee email delivery. No mail services, firewall or DNS records are changed in this release.
 
 ## Development
 
@@ -37,7 +59,7 @@ bash -n topikomail.sh
 
 ## Updates and rollback (v0.1.2)
 
-The interactive `check` and `status` commands check the configured GitHub `origin` for newer `vMAJOR.MINOR.PATCH` tags. If a newer tag is found, eligible clean release checkouts prompt for confirmation before downloading it. No API key is required. Private repositories require existing working Git authentication. The check reads tag metadata only; it does not download project code. Published version tags (including development releases) are considered, not GitHub Release status. Use tags only for tested versions you intend to distribute.
+The interactive `check`, `status`, `domain`, and `domain-status` commands check the configured GitHub `origin` for newer `vMAJOR.MINOR.PATCH` tags. If a newer tag is found, eligible clean release checkouts prompt for confirmation before downloading it. No API key is required. Private repositories require existing working Git authentication. The check reads tag metadata only; it does not download project code. Published version tags (including development releases) are considered, not GitHub Release status. Use tags only for tested versions you intend to distribute.
 
 ```bash
 ./topikomail.sh updates
@@ -47,6 +69,6 @@ The interactive `check` and `status` commands check the configured GitHub `origi
 
 The updater needs a Git checkout (not a standalone ZIP), Git, and a clean working tree at the current version tag. Git is offered through APT if missing when an update command is requested. After explicit confirmation, it fetches the exact tag from your trusted origin, verifies the advertised object and version, requires descendant history, and switches to a detached release checkout. Restart the CLI after updating. It does not advance a development branch. Keep a separate development checkout; review releases before tagging and protect your GitHub account and tags. Tags are not cryptographically signature-verified by this updater.
 
-Rollback restores the previous installed commit locally after confirmation; it requires a clean release checkout and is one-step only. The saved IP state outside the repository is retained. It does not roll back OS packages or future mail data/configuration; a future installer will require separate backup/migration logic. If the restored release predates the updater, use Git directly to select another tag. A failed remote check is UNKNOWN, not proof that you are up to date. No GitHub network check is run for noninteractive scans, --help, or --version.
+Rollback restores the previous installed commit locally after confirmation; it requires a clean release checkout and is one-step only. The saved IP and domain state outside the repository is retained. It does not roll back OS packages or future mail data/configuration; a future installer will require separate backup/migration logic. If the restored release predates the updater, use Git directly to select another tag. A failed remote check is UNKNOWN, not proof that you are up to date. No GitHub network check is run for noninteractive scans, --help, or --version.
 
 To install the first updater version from a clone after publishing its tag: `git fetch --tags origin && git checkout --detach v0.1.2`. A private repository must already be accessible to Git; avoid storing broad GitHub credentials on production servers.

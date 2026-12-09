@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
-from . import __version__, checks, ui, updater
+from . import __version__, checks, ui, updater, domains
 
 STATE = Path(os.environ.get('XDG_STATE_HOME', Path.home()/'.local/state'))/'topikomail'/'ip.json'
 
@@ -56,23 +56,33 @@ def scan(ip, local, zen, probe_inbound, manual_clear=False):
     return rows
 
 def main():
-    p = argparse.ArgumentParser(description='TopikoMail - Step 1: IPv4 verification')
+    p = argparse.ArgumentParser(description='TopikoMail - IP and domain verification')
     p.add_argument('--version',action='version',version=__version__)
-    p.add_argument('command',nargs='?',choices=['check','status','updates','update','rollback'],default='check')
-    p.add_argument('ips',nargs='*',help='Candidate public IPv4 addresses')
+    p.add_argument('command',nargs='?',choices=['check','status','domain','domain-status','updates','update','rollback'],default='check')
+    p.add_argument('ips',nargs='*',help='Candidate IPv4 addresses or registered base domain')
     p.add_argument('--file',type=Path,help='One IPv4 per line (max 10 total)')
     p.add_argument('--spamhaus',action='store_true',help='Opt in only if permitted under Spamhaus fair-use policy')
     p.add_argument('--spamhaus-manual-clear', metavar='IP', help='Record your own manual clear result for this single IP only')
     p.add_argument('--inbound',action='store_true',help='Consent to external Check-Host TCP 25 probe of locally assigned IPs')
     p.add_argument('--select',help='Save this candidate after scanning; never saves a listed IP')
     p.add_argument('--state',type=Path,default=STATE,help='State file path')
+    p.add_argument('--domain-manual', choices=['clear','listed'], help='Record your manual domain blocklist result')
+    p.add_argument('--save-domain', action='store_true', help='Save the checked domain candidate')
     a = p.parse_intermixed_args()
-    ui.heading(f'TOPIKOMAIL  v{__version__}  |  STEP 01 / IP VERIFICATION')
+    stage = 'STEP 02 / DOMAIN VERIFICATION' if a.command in ('domain','domain-status') else 'STEP 01 / IP VERIFICATION'
+    ui.heading(f'TOPIKOMAIL  v{__version__}  |  {stage}')
     if a.command in ('updates','update','rollback'):
         return updater.command(a.command)
     if sys.stdin.isatty() and sys.stdout.isatty():
         if updater.startup():
             return 0
+    if a.command == 'domain-status':
+        return domains.show_saved(domains.domain_state_path(a.state), a.state)
+    if a.command == 'domain':
+        if not shutil.which('dig'):
+            ui.guide('Install missing DNS tools.', 'sudo apt-get install -y dnsutils')
+            return 2
+        return domains.run(a, save_state, verdict, __version__)
     if a.command == 'status':
         try:
             data = json.loads(a.state.read_text())
@@ -80,6 +90,7 @@ def main():
             ui.info('Historical result only; re-run checks before installation.')
             for row in data['checks']:
                 ui.result(*row)
+            domains.show_saved(domains.domain_state_path(a.state), a.state, quiet=True)
             return 0
         except (OSError,ValueError,KeyError):
             ui.info('No readable saved IP. Run check first.')
@@ -160,7 +171,8 @@ def main():
         status, _ = verdict(results[selection])
         save_state({'version':__version__,'ip':selection,'status':status,'checked_at':datetime.datetime.now(datetime.timezone.utc).isoformat(),'checks':results[selection]},a.state)
         ui.result('Saved candidate','PASS',selection+' -> '+str(a.state))
-        ui.info('Step 2 is not implemented. Saved selection is not authorization to install.')
+        ui.info('Saved selection is not authorization to install.')
+        ui.guide('Continue to domain verification after the IP checks are acceptable.', './topikomail.sh domain')
     return 0 if all(verdict(r)[0]=='PASS' for r in results.values()) else 1
 
 if __name__ == '__main__':

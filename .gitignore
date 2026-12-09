@@ -4,3 +4,5 @@ __pycache__/
 .env
 ip.json
 ips.txt
+domain.json
+*.domain.json

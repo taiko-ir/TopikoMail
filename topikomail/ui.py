@@ -20,9 +20,11 @@ def heading(text):
 def result(name, status, detail):
     print(f'  {clean(name):<25} {paint(f"[{status:^7}]", status)}  {clean(detail)}')
 
-def guide(text, command=None):
+def guide(text, command=None, details=()):
     print('\n' + paint('  ┌─ ACTION REQUIRED', 'WARN'))
     print('  │ ' + clean(text))
+    for detail in details:
+        print('  │ ' + paint(clean(detail), 'CMD'))
     if command:
         print('  │ ' + paint('$ ' + clean(command), 'CMD'))
     print(paint('  └' + '─' * 48, 'WARN'))

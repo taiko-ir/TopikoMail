@@ -7,6 +7,7 @@ import time
 import urllib.parse
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
+from . import __version__
 
 DNSBLS = {'PSBL': ('psbl.surriel.com', {'127.0.0.2'}), 'SpamCop': ('bl.spamcop.net', {'127.0.0.2'})}
 ZEN = ('zen.spamhaus.org', {'127.0.0.'+str(i) for i in (2,3,4,5,6,7,9,10,11)})
@@ -24,7 +25,7 @@ def public_ipv4(text):
 def http(url, timeout=7):
     # No proxy: public-IP detection must reflect the host's own egress.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    req = urllib.request.Request(url, headers={'Accept':'application/json', 'User-Agent':'TopikoMail/0.1.1'})
+    req = urllib.request.Request(url, headers={'Accept':'application/json', 'User-Agent':'TopikoMail/'+__version__})
     with opener.open(req, timeout=timeout) as response:
         return response.read(1024*1024)
 

@@ -28,10 +28,10 @@ class UpdateTests(unittest.TestCase):
             run(base,'clone',str(remote),str(clone)); run(clone,'checkout','--detach','v0.1.2')
             ver.write_text("__version__ = '0.1.3'\n"); run(remote,'commit','-am','Update'); run(remote,'tag','-a','v0.1.3','-m','Update')
             old = run(clone,'rev-parse','HEAD')
-            with patch.object(updater,'ROOT',clone), patch.object(updater,'repository',return_value=True), patch.object(updater,'confirm',return_value=False):
+            with patch.object(updater,'ROOT',clone), patch.object(updater,'__version__','0.1.2'), patch.object(updater,'repository',return_value=True), patch.object(updater,'confirm',return_value=False):
                 self.assertEqual(updater.apply_update(),0)
                 self.assertEqual(run(clone,'rev-parse','HEAD'),old)
-            with patch.object(updater,'ROOT',clone), patch.object(updater,'repository',return_value=True), patch.object(updater,'confirm',return_value=True):
+            with patch.object(updater,'ROOT',clone), patch.object(updater,'__version__','0.1.2'), patch.object(updater,'repository',return_value=True), patch.object(updater,'confirm',return_value=True):
                 (clone/'local.txt').write_text('local')
                 with self.assertRaises(updater.UpdateError): updater.apply_update()
                 (clone/'local.txt').unlink()
