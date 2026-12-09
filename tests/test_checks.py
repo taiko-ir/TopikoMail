@@ -26,6 +26,11 @@ class Tests(unittest.TestCase):
     def test_verdict(self):
         self.assertEqual(verdict([('a','PASS',''),('b','UNKNOWN','')])[0],'UNKNOWN')
         self.assertEqual(verdict([('a','UNKNOWN',''),('b','FAIL','')])[0],'FAIL')
+    def test_ptr_warning_nonblocking(self):
+        with patch.object(checks,'dig',return_value=('NXDOMAIN',[])):
+            ptr, forward = checks.ptr_check('8.8.8.8')
+        self.assertEqual(ptr[0],'WARN')
+        self.assertEqual(verdict([('PTR',*ptr),('Forward-confirmed PTR',*forward)])[0],'WARN')
     def test_save(self):
         with tempfile.TemporaryDirectory() as d:
             p=Path(d)/'state'/'ip.json'; save_state({'ip':'8.8.8.8'},p)

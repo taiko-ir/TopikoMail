@@ -24,7 +24,7 @@ def public_ipv4(text):
 def http(url, timeout=7):
     # No proxy: public-IP detection must reflect the host's own egress.
     opener = urllib.request.build_opener(urllib.request.ProxyHandler({}))
-    req = urllib.request.Request(url, headers={'Accept':'application/json', 'User-Agent':'TopikoMail/0.1.0'})
+    req = urllib.request.Request(url, headers={'Accept':'application/json', 'User-Agent':'TopikoMail/0.1.1'})
     with opener.open(req, timeout=timeout) as response:
         return response.read(1024*1024)
 

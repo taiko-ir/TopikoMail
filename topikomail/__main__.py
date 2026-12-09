@@ -30,11 +30,11 @@ def save_state(data, path=STATE):
 
 def verdict(rows):
     if any(s == 'FAIL' for _, s, _ in rows):
-        return 'FAIL', 'Listed; not eligible for selection'
+        return 'FAIL', 'Failed check; not eligible for selection'
     if any(s == 'UNKNOWN' for _, s, _ in rows):
         return 'UNKNOWN','Candidate only; checks remain unresolved'
     if any(s == 'WARN' for _, s, _ in rows):
-        return 'WARN','Candidate; actions required before installation'
+        return 'WARN','Candidate may be saved; resolve warnings before direct delivery'
     return 'PASS','Passed reported checks; delivery is not guaranteed'
 
 def scan(ip, local, zen, probe_inbound, manual_clear=False):
@@ -135,8 +135,10 @@ def main():
             ui.guide('Port checks must run on the server that owns this IP.')
         elif any(n=='Inbound TCP 25' and s!='PASS' for n,s,d in rows):
             ui.guide('Run with root privileges and check provider/firewall access.', 'sudo ./topikomail.sh check '+ip+' --inbound')
-        if any(n=='PTR' and s=='WARN' for n,s,d in rows):
-            ui.guide('Set reverse DNS in the VPS provider panel after choosing the mail hostname.')
+        if any(n in ('PTR','Forward-confirmed PTR') and s in ('WARN','UNKNOWN') for n,s,d in rows):
+            ui.guide('PTR is not required for candidate selection. Set and verify reverse DNS in the VPS provider panel after choosing the mail hostname.')
+        elif any(n=='PTR' and s=='PASS' for n,s,d in rows):
+            ui.info('PTR exists. Verify it matches the final mail hostname during DNS setup.')
     ui.heading('RESULTS / SELECT IP')
     for i,(ip,rows) in enumerate(results.items(),1):
         ui.result(f'{i}. {ip}',*verdict(rows))
