@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
-from . import __version__, checks, ui, updater, domains, lifecycle
+from . import __version__, checks, ui, updater, domains, lifecycle, reputation
 
 STATE = Path(os.environ.get('XDG_STATE_HOME', Path.home()/'.local/state'))/'topikomail'/'ip.json'
 
@@ -31,10 +31,10 @@ def save_state(data, path=STATE):
 def verdict(rows):
     if any(s == 'FAIL' for _, s, _ in rows):
         return 'FAIL', 'Failed check; not eligible for selection'
-    if any(s == 'UNKNOWN' for _, s, _ in rows):
+    if any(s == 'UNKNOWN' and n not in reputation.SUPPLEMENTAL for n, s, _ in rows):
         return 'UNKNOWN','Candidate only; checks remain unresolved'
-    if any(s == 'WARN' for _, s, _ in rows):
-        return 'WARN','Candidate may be saved; resolve warnings before direct delivery'
+    if any(s == 'WARN' or (s == 'UNKNOWN' and n in reputation.SUPPLEMENTAL) for n, s, _ in rows):
+        return 'WARN','Candidate may be saved; resolve warnings and pending reviews before direct delivery'
     return 'PASS','Passed reported checks; delivery is not guaranteed'
 
 def scan(ip, local, zen, probe_inbound, manual_clear=False):
@@ -46,6 +46,7 @@ def scan(ip, local, zen, probe_inbound, manual_clear=False):
         lists['Spamhaus ZEN'] = checks.ZEN
     for name,(zone,codes) in lists.items():
         rows.append((name,*checks.dnsbl_check(ip,zone,codes)))
+    rows.extend(reputation.automatic(ip))
     if not zen:
         rows.append(('Spamhaus ZEN','PASS','Manually reported clear by user (not independently verified)') if manual_clear else ('Spamhaus ZEN','UNKNOWN','Not queried; manual check or authorized opt-in required'))
     if ip in local:
@@ -142,16 +143,38 @@ def main():
     interactive = sys.stdin.isatty()
     for i,ip in enumerate(candidates,1):
         manual = 'clear' if a.spamhaus_manual_clear == ip else None
-        if not a.spamhaus and manual is None and interactive:
-            manual = ui.manual_spamhaus('ip', ip)
+        answers = {}
+        review_needed = interactive
         while True:
             ui.heading(f'IP {i}/{len(candidates)}  |  {ip}')
             rows = scan(ip,local,a.spamhaus,a.inbound,manual == 'clear')
-            if not a.spamhaus and manual == 'listed':
-                rows = [(n,'FAIL','Manually reported listed') if n == 'Spamhaus ZEN' else (n,s,d) for n,s,d in rows]
-            results[ip] = rows
+            ui.heading('AUTOMATIC CHECKS')
             for row in rows:
+                if a.spamhaus or row[0] != 'Spamhaus ZEN':
+                    ui.result(*row)
+            if review_needed or not interactive or any(status in ('WARN', 'FAIL', 'UNKNOWN') for name, status, _ in rows if name in reputation.SUPPLEMENTAL):
+                reputation.show_links(ip, rows, include_zen=not a.spamhaus)
+            if review_needed:
+                if not a.spamhaus and manual is None:
+                    manual = ui.manual_spamhaus('ip', ip)
+                answers = reputation.review(ip, answers)
+                review_needed = False
+            if not a.spamhaus:
+                replacement = {'clear': ('PASS','Manually reported clear by user (not independently verified)'),
+                               'listed': ('FAIL','Manually reported listed (not independently verified)'),
+                               None: ('UNKNOWN','Not queried; manual check or authorized opt-in required')}[manual]
+                rows = [(n,*replacement) if n == 'Spamhaus ZEN' else (n,s,d) for n,s,d in rows]
+            extra = reputation.manual_rows(answers)
+            rows.extend(extra)
+            ui.heading('MANUAL RESULTS')
+            if not a.spamhaus:
+                for row in rows:
+                    if row[0] == 'Spamhaus ZEN':
+                        ui.result(*row)
+            for row in extra:
                 ui.result(*row)
+            results[ip] = rows
+            ui.heading('OVERALL RESULT')
             st, detail = verdict(rows)
             ui.result('Overall',st,detail)
             if not a.spamhaus and manual is None:
@@ -173,15 +196,17 @@ def main():
                 ui.info('PTR exists. Verify it matches the final mail hostname during DNS setup.')
             if not interactive or st == 'PASS':
                 break
-            action = ui.review_action(allow_manual=not a.spamhaus)
+            action = ui.choose('Next action', {'1':'I completed the action(s) - recheck automatic sources', '2':'Check later - continue with unresolved findings', '3':'Review or correct manual answers', '0':'Cancel without saving'}, default='1')
             if action == '0':
                 ui.info('Cancelled; previous state unchanged.')
                 return 130
             if action == '2':
                 ui.info('Unresolved findings deferred; this is not approval for installation.')
                 break
-            if not a.spamhaus and action == '3':
-                manual = ui.manual_spamhaus('ip', ip)
+            if action == '3':
+                if not a.spamhaus:
+                    manual = None
+                review_needed = True
             if not a.inbound and ip in local:
                 ui.info('External TCP test uses check-host.net and a temporary port 25 listener.')
                 a.inbound = input('  Allow external inbound test? [y/N]: ').strip().lower() in ('y','yes')

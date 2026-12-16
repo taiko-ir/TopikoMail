@@ -164,6 +164,7 @@ def uninstall(ip_path):
     ui.result('Uninstall', 'PASS', 'Program removed. Settings ' + ('deleted.' if choice == '2' else 'kept.'))
     ui.info('Run cd ~ before continuing if your shell was inside the removed directory.')
     ui.info('Open a new Bash session to clear previously loaded completion functions.')
+    ui.info('Run hash -r in your current Bash shell to clear cached command paths.')
     return 0
 
 

@@ -1,5 +1,12 @@
 # Changelog
 
+## 0.2.3 - Extended IPv4 reputation checks
+- Add DroneBL and UCEPROTECT Levels 1–3 DNSBL checks with validated controls.
+- Treat broad network listings as warnings and unknown supplemental sources as incomplete.
+- Display automatic results before manual lookup links and record individual user-reported results.
+- Add separated terminal sections and in-session manual review/correction.
+- Preserve domain verification, reset, uninstall, update and rollback.
+
 ## 0.2.2 - Reset and uninstall
 - Add confirmed offline reset of IP/domain setup state.
 - Add confirmed uninstall of the managed server checkout with keep/delete settings choices.

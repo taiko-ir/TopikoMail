@@ -69,9 +69,9 @@ def classify_dnsbl(response, codes):
         return 'CLEAR'
     return 'UNKNOWN'
 
-def dnsbl_check(ip, zone, codes):
+def dnsbl_check(ip, zone, codes, positive_codes=None):
     # Test the resolver/list with both RFC 5782 control addresses.
-    pos = classify_dnsbl(dnsbl_query('127.0.0.2', zone), codes)
+    pos = classify_dnsbl(dnsbl_query('127.0.0.2', zone), positive_codes if positive_codes is not None else codes)
     neg = classify_dnsbl(dnsbl_query('127.0.0.1', zone), codes)
     if pos != 'LISTED' or neg != 'CLEAR':
         return 'UNKNOWN', 'DNSBL controls failed; resolver or access restricted'

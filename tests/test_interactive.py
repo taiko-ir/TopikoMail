@@ -57,7 +57,7 @@ class InteractiveTests(unittest.TestCase):
             path = Path(d)/'ip.json'
             first=[('Spamhaus ZEN','PASS','Manual'),('Inbound TCP 25','UNKNOWN','Timeout')]
             second=[('Spamhaus ZEN','PASS','Manual'),('Inbound TCP 25','PASS','Reached')]
-            with patch.object(cli.sys,'argv',['topikomail','check','8.8.8.8','--inbound','--state',str(path)]), patch.object(cli.sys.stdin,'isatty',return_value=True), patch.object(cli.sys.stdout,'isatty',return_value=False), patch.object(cli.shutil,'which',return_value='/usr/bin/tool'), patch.object(cli.checks,'local_ips',return_value=['8.8.8.8']), patch.object(ui,'manual_spamhaus',return_value='clear') as manual, patch.object(cli,'scan',side_effect=[first,second]), patch('builtins.input',side_effect=['1','1']), contextlib.redirect_stdout(io.StringIO()):
+            with patch.object(cli.reputation,'review',return_value={}), patch.object(cli.reputation,'manual_rows',return_value=[]), patch.object(cli.sys,'argv',['topikomail','check','8.8.8.8','--inbound','--state',str(path)]), patch.object(cli.sys.stdin,'isatty',return_value=True), patch.object(cli.sys.stdout,'isatty',return_value=False), patch.object(cli.shutil,'which',return_value='/usr/bin/tool'), patch.object(cli.checks,'local_ips',return_value=['8.8.8.8']), patch.object(ui,'manual_spamhaus',return_value='clear') as manual, patch.object(cli,'scan',side_effect=[first,second]), patch('builtins.input',side_effect=['1','1']), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(cli.main(),0)
                 self.assertEqual(manual.call_count,1)
             self.assertEqual(json.loads(path.read_text())['status'],'PASS')
@@ -65,7 +65,7 @@ class InteractiveTests(unittest.TestCase):
     def test_ip_manual_listing_cannot_be_saved(self):
         with tempfile.TemporaryDirectory() as d:
             path = Path(d)/'ip.json'
-            with patch.object(cli.sys,'argv',['topikomail','check','8.8.8.8','--inbound','--state',str(path)]), patch.object(cli.sys.stdin,'isatty',return_value=True), patch.object(cli.sys.stdout,'isatty',return_value=False), patch.object(cli.shutil,'which',return_value='/usr/bin/tool'), patch.object(cli.checks,'local_ips',return_value=['8.8.8.8']), patch.object(ui,'manual_spamhaus',return_value='listed'), patch.object(cli,'scan',return_value=[('Spamhaus ZEN','UNKNOWN','Pending')]), patch('builtins.input',side_effect=['2','1']), contextlib.redirect_stdout(io.StringIO()):
+            with patch.object(cli.reputation,'review',return_value={}), patch.object(cli.reputation,'manual_rows',return_value=[]), patch.object(cli.sys,'argv',['topikomail','check','8.8.8.8','--inbound','--state',str(path)]), patch.object(cli.sys.stdin,'isatty',return_value=True), patch.object(cli.sys.stdout,'isatty',return_value=False), patch.object(cli.shutil,'which',return_value='/usr/bin/tool'), patch.object(cli.checks,'local_ips',return_value=['8.8.8.8']), patch.object(ui,'manual_spamhaus',return_value='listed'), patch.object(cli,'scan',return_value=[('Spamhaus ZEN','UNKNOWN','Pending')]), patch('builtins.input',side_effect=['2','1']), contextlib.redirect_stdout(io.StringIO()):
                 self.assertEqual(cli.main(),2)
             self.assertFalse(path.exists())
 

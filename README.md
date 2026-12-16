@@ -1,6 +1,6 @@
 # TopikoMail
 
-**v0.2.2 — Reset and uninstall (development preview)**
+**v0.2.3 — Extended IPv4 reputation checks (development preview)**
 
 A Linux CLI for evaluating candidate mail-server IPs and domains before deployment. No mail server or DNS changes are made. Ubuntu 24.04 / Debian, Python 3.8+, dig, iproute2. No mandatory API key.
 
@@ -18,7 +18,7 @@ Replace example addresses with your own authorized public IPv4 addresses. Use `-
 ## Checks and limitations
 
 - Public IPv4 validation; automatic detection via ipify; local IPs via iproute2. IPv6 and NAT port verification not supported in this preview.
-- DNSBL: PSBL and SpamCop via configured DNS resolver. Positive and negative control queries are required before trusting a negative result. Spamhaus ZEN is optional (`--spamhaus`) only if usage complies with its [fair-use policy](https://www.spamhaus.org/blocklists/dnsbl-fair-use-policy/); otherwise use its [manual checker](https://check.spamhaus.org/). Default outcome is incomplete until this source is checked. Interactive checks offer the same numbered manual review as domain checks; no command restart is required. For noninteractive use, after verifying the IP manually, run `./topikomail.sh check YOUR_IP --spamhaus-manual-clear YOUR_IP` (add `--inbound` with appropriate privileges if needed). Manual confirmation is explicitly labeled as user-reported, not independently verified.
+- DNSBL: PSBL, SpamCop, DroneBL and UCEPROTECT Levels 1–3 via the configured DNS resolver. Positive and negative control queries are required before trusting a negative result. Spamhaus ZEN is optional (`--spamhaus`) only if usage complies with its [fair-use policy](https://www.spamhaus.org/blocklists/dnsbl-fair-use-policy/); otherwise use its [manual checker](https://check.spamhaus.org/). Default outcome is incomplete until this source is checked. Interactive checks offer the same numbered manual review as domain checks; no command restart is required. For noninteractive use, after verifying the IP manually, run `./topikomail.sh check YOUR_IP --spamhaus-manual-clear YOUR_IP` (add `--inbound` with appropriate privileges if needed). Manual confirmation is explicitly labeled as user-reported, not independently verified.
 - PTR and forward-confirmed reverse DNS are non-blocking for candidate selection; a missing or mismatched PTR remains a warning, and final direct SMTP delivery must require a matching mail hostname (future stage). RDAP registration via rdap.org (not an exact ASN lookup).
 - Outbound TCP 25 to known MX hosts using the specified local source IPv4. A failed connection is inconclusive, not proof of provider blocking. No email is sent.
 - Optional inbound TCP 25 via [Check-Host](https://check-host.net/about/api), with consent (`--inbound` or prompt) and a temporary listener bound only to a locally assigned IPv4. Requires root or bind privilege, port available, and firewall allowing access. No firewall changes, no SMTP commands, no mail relay. Results may be public at the provider. Failure/timeout is UNKNOWN. Listener closes when the test ends.
@@ -113,3 +113,11 @@ source /etc/bash_completion.d/topiko-mail
 ```
 
 The unit tests use temporary files and local Git repositories. The domain listing test explicitly disables interactive input to prevent it from waiting at a terminal prompt.
+
+## Extended IPv4 reputation checks (v0.2.3)
+
+Run `topiko-mail check` on the test server. Automatic IP, DNS, DNSBL and port checks are displayed before the manual lookup websites. DroneBL and UCEPROTECT Levels 1–3 are queried without a key, using source-specific response codes and positive/negative controls. DroneBL's positive test returns 127.0.0.1; that response on an actual candidate is UNKNOWN, not a confirmed threat. UCEPROTECT Levels 2–3 indicate network/ASN reputation and are warnings, not individual-IP failures. See [DroneBL documentation](https://dronebl.org/docs/howtouse), [DroneBL classes](https://dronebl.org/classes), [DNSBL test details](https://multirbl.valli.org/detail/dnsbl.dronebl.org.html) and [UCEPROTECT DNS documentation](https://www.uceprotect.net/en/index.php?m=6&s=11). Commercial DroneBL users are asked by the provider to contribute to its ecosystem.
+
+The manual section lists Spamhaus ZEN (unless authorized automatic mode is enabled), Barracuda BRBL, SpamRATS, Abusix, Cisco Talos, Sender Score, MXToolbox and MultiRBL. Some sites may require login or CAPTCHA; no website is scraped. Enter the exact candidate IP. Record individual results, choose 8 to finish/defer, or 0 to cancel. A user-reported listing in Barracuda, SpamRATS or Abusix blocks selection; reputation or aggregate findings are warnings until the underlying listing is verified. Supplemental checks with no reliable result remain UNKNOWN and produce an overall warning; they cannot generate a full PASS. Existing core checks retain their requirements. Manual answers are not independently verified and are retained during retries and stored with the selected IP's check rows; starting a new scan requests fresh answers. Choose action 3 to correct or complete manual answers without leaving the program. No API key is mandatory. Domain checks and mail setup are unchanged.
+
+After uninstall, `hash -r` in the calling Bash shell clears cached command paths; verify removal with `command -v topiko-mail` and `ls -l /usr/local/bin/topiko-mail`.
