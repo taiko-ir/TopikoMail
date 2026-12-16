@@ -1,6 +1,6 @@
 # TopikoMail
 
-**v0.2.1 — Interactive verification and global CLI (development preview)**
+**v0.2.2 — Reset and uninstall (development preview)**
 
 A Linux CLI for evaluating candidate mail-server IPs and domains before deployment. No mail server or DNS changes are made. Ubuntu 24.04 / Debian, Python 3.8+, dig, iproute2. No mandatory API key.
 
@@ -90,3 +90,26 @@ The updater needs a Git checkout (not a standalone ZIP), Git, and a clean workin
 Rollback restores the previous installed commit locally after confirmation; it requires a clean release checkout and is one-step only. The saved IP and domain state outside the repository is retained. It does not roll back OS packages or future mail data/configuration; a future installer will require separate backup/migration logic. If the restored release predates the updater, use Git directly to select another tag. A failed remote check is UNKNOWN, not proof that you are up to date. No GitHub network check is run for noninteractive scans, --help, or --version.
 
 To install the first updater version from a clone after publishing its tag: `git fetch --tags origin && git checkout --detach v0.1.2`. A private repository must already be accessible to Git; avoid storing broad GitHub credentials on production servers.
+
+## Reset and uninstall (v0.2.2)
+
+Run these commands on the test server, not the publishing laptop.
+
+```bash
+topiko-mail reset
+topiko-mail uninstall
+```
+
+Reset asks for confirmation, deletes the selected IP and domain state files (including their check results), and preserves the installation and rollback history. Run `topiko-mail check` to start Step 1 again. Uninstall asks whether to retain or delete settings and then requests final confirmation. Full uninstall is limited to the root-owned `/opt/topikomail` Git checkout; it removes the checkout, its rollback history, and matching managed launcher/completion files. It refuses dirty checkouts, unmanaged CLI files, unexpected ignored files or unsafe paths. Only the current account's selected state files are affected; use the same account and `--state` if a custom state path was used. Older ZIP copies elsewhere are not deleted. System packages, DNS, firewall and other services remain untouched. Both maintenance commands work without contacting GitHub. Start a new Bash session after uninstall to clear loaded completion.
+
+Reinstall on the server after removal:
+
+```bash
+cd ~
+git clone --branch v0.2.2 https://github.com/taiko-ir/TopikoMail.git /opt/topikomail
+cd /opt/topikomail
+./topikomail.sh install-cli
+source /etc/bash_completion.d/topiko-mail
+```
+
+The unit tests use temporary files and local Git repositories. The domain listing test explicitly disables interactive input to prevent it from waiting at a terminal prompt.

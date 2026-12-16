@@ -66,7 +66,8 @@ class DomainTests(unittest.TestCase):
         self.assertEqual(domains.policy_result(('NOERROR',['v=spf1 -all','v=spf1 ~all']),'v=spf1')[0],'WARN')
         self.assertEqual(domains.policy_result(('NOERROR',['unrelated']),'v=spf1')[0],'INFO')
 
-    def test_save_and_block_listed_domain(self):
+    @patch.object(domains.sys.stdin, 'isatty', return_value=False)
+    def test_save_and_block_listed_domain(self, _isatty):
         with tempfile.TemporaryDirectory() as d:
             ip_path=Path(d)/'ip.json'
             args=SimpleNamespace(state=ip_path,ips=['example.com'],spamhaus=False,domain_manual='clear',save_domain=True)

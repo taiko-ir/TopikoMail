@@ -1,5 +1,11 @@
 # Changelog
 
+## 0.2.2 - Reset and uninstall
+- Add confirmed offline reset of IP/domain setup state.
+- Add confirmed uninstall of the managed server checkout with keep/delete settings choices.
+- Refuse unsafe paths, unmanaged CLI files and local checkout changes.
+- Add maintenance command completion and fix the interactive domain unit-test hang.
+
 ## 0.2.1 - Interactive checks and global CLI
 - Clarify manual Spamhaus IP/domain review with explicit numbered choices and input validation.
 - Add in-session retry, defer, manual-answer correction and cancel without saving for unresolved checks.

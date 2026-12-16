@@ -6,7 +6,7 @@ from pathlib import Path
 import shutil
 import sys
 import tempfile
-from . import __version__, checks, ui, updater, domains
+from . import __version__, checks, ui, updater, domains, lifecycle
 
 STATE = Path(os.environ.get('XDG_STATE_HOME', Path.home()/'.local/state'))/'topikomail'/'ip.json'
 
@@ -58,7 +58,7 @@ def scan(ip, local, zen, probe_inbound, manual_clear=False):
 def main():
     p = argparse.ArgumentParser(description='TopikoMail - IP and domain verification', epilog='Launcher aliases: version, help. Run ./topikomail.sh install-cli to install the global command and Bash completion.')
     p.add_argument('--version',action='version',version=__version__)
-    p.add_argument('command',nargs='?',choices=['check','status','domain','domain-status','updates','update','rollback'],default='check')
+    p.add_argument('command',nargs='?',choices=['check','status','domain','domain-status','updates','update','rollback','reset','uninstall'],default='check')
     p.add_argument('ips',nargs='*',help='Candidate IPv4 addresses or registered base domain')
     p.add_argument('--file',type=Path,help='One IPv4 per line (max 10 total)')
     p.add_argument('--spamhaus',action='store_true',help='Opt in only if permitted under Spamhaus fair-use policy')
@@ -70,6 +70,9 @@ def main():
     p.add_argument('--save-domain', action='store_true', help='Save the checked domain candidate')
     a = p.parse_intermixed_args()
     stage = 'STEP 02 / DOMAIN VERIFICATION' if a.command in ('domain','domain-status') else 'STEP 01 / IP VERIFICATION'
+    if a.command in ('reset', 'uninstall'):
+        ui.heading(f'TOPIKOMAIL  v{__version__}  |  MAINTENANCE')
+        return lifecycle.command(a.command, a.state)
     ui.heading(f'TOPIKOMAIL  v{__version__}  |  {stage}')
     if a.command in ('updates','update','rollback'):
         return updater.command(a.command)
